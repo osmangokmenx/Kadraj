@@ -1,0 +1,62 @@
+# Pushing a tag such as v1.2.0 builds and publishes that version with its section of the changelog.
+# Tag a commit that CI has passed.
+name: Release
+on:
+  push: { tags: ["v*"] }
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag matches the version in Config/Brand.xcconfig
+        run: |
+          version="$(sed -n 's/^MARKETING_VERSION = //p' Config/Brand.xcconfig)"
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::The tag is $GITHUB_REF_NAME, the app is v$version"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: The changelog describes this version
+        run: |
+          awk -v heading="## [$VERSION]" 'index($0, "## [") == 1 { on = index($0, heading) == 1; next } on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "::error::CHANGELOG.md has no section [$VERSION]"; exit 1; }
+          cat docs/INSTALL-NOTE.md >> notes.md
+      - run: brew install xcodegen
+      - run: scripts/bootstrap.sh
+      # Optional. Without a certificate the app is signed ad hoc and asks for Screen Recording again after every update.
+      - name: Signing certificate
+        env:
+          CERTIFICATE: ${{ secrets.SIGNING_CERTIFICATE }}
+          PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          [ -n "$CERTIFICATE" ] || { echo "::notice::No SIGNING_CERTIFICATE, see scripts/make-certificate.sh"; exit 0; }
+          keychain="$RUNNER_TEMP/signing.keychain-db"; key="$(uuidgen)"
+          printf '%s' "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$key" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$key" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$key" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm "$RUNNER_TEMP/certificate.p12"
+          identity="$(security find-identity -p codesigning "$keychain" | grep -oE '[0-9A-F]{40}' | head -1)"
+          echo "SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+      # Optional. Only with a Developer ID certificate; then macOS opens the download without a warning.
+      - name: Notarisation account
+        env:
+          APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+          TEAM: ${{ secrets.NOTARY_TEAM_ID }}
+          PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
+        run: |
+          [ -n "$APPLE_ID" ] || exit 0
+          xcrun notarytool store-credentials kadraj --apple-id "$APPLE_ID" --team-id "$TEAM" --password "$PASSWORD"
+          echo "NOTARY_PROFILE=kadraj" >> "$GITHUB_ENV"
+      - run: scripts/package.sh
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "build/Kadraj-$VERSION.dmg" "build/Kadraj-$VERSION.zip" --title "Kadraj $VERSION" --notes-file notes.md --verify-tag
