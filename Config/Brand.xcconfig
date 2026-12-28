@@ -1,0 +1,9 @@
+// The only place that names the product. Change these to rename the app.
+APP_DISPLAY_NAME = Kadraj
+APP_BASE_BUNDLE_ID = io.github.kadraj.Kadraj
+APP_URL_SCHEME = kadraj
+// GitHub repository for "Source Code" and updates, for example https:/$()/github.com/owner/repo
+// Left empty, scripts/build.sh fills in the repository the app is built from.
+APP_REPOSITORY_URL =
+MARKETING_VERSION = 1.0.0
+CURRENT_PROJECT_VERSION = 1

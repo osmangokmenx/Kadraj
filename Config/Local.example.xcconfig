@@ -1,0 +1,6 @@
+// Copy to Config/Local.xcconfig and fill in your own values. That file is ignored by git.
+//
+// Signing with a stable identity keeps the Screen Recording permission between rebuilds.
+// List identities with: security find-identity -v -p codesigning
+CODE_SIGN_IDENTITY = Apple Development
+DEVELOPMENT_TEAM = YOURTEAMID

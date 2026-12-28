@@ -1,0 +1,27 @@
+#include "Brand.xcconfig"
+
+// Development builds are an app of their own, so macOS never opens one in place of the installed Kadraj.
+APP_BUNDLE_SUFFIX_Debug = .debug
+APP_BUNDLE_ID = $(APP_BASE_BUNDLE_ID)$(APP_BUNDLE_SUFFIX_$(CONFIGURATION))
+
+SWIFT_VERSION = 6.0
+SWIFT_STRICT_CONCURRENCY = complete
+SWIFT_APPROACHABLE_CONCURRENCY = YES
+SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor
+MACOSX_DEPLOYMENT_TARGET = 15.0
+ENABLE_USER_SCRIPT_SANDBOXING = YES
+ENABLE_HARDENED_RUNTIME = YES
+LOCALIZATION_PREFERS_STRING_CATALOGS = YES
+SWIFT_EMIT_LOC_STRINGS = YES
+STRING_CATALOG_GENERATE_SYMBOLS = NO
+DEAD_CODE_STRIPPING = YES
+
+// Unsigned for everyone by default (ad-hoc). Override in Local.xcconfig, which git ignores.
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"
+
+// The debugger may attach to development builds only.
+CODE_SIGN_INJECT_BASE_ENTITLEMENTS[config=Release] = NO

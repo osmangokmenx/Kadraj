@@ -1,0 +1,106 @@
+name: Kadraj
+options:
+  bundleIdPrefix: io.github.kadraj
+  deploymentTarget: { macOS: "15.0" }
+  developmentLanguage: en
+  createIntermediateGroups: true
+  xcodeVersion: "26.0"
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+packages:
+  KadrajCore: { path: Packages/KadrajCore }
+targets:
+  Kadraj:
+    type: application
+    platform: macOS
+    sources:
+      - path: App/Sources
+      - path: App/Resources
+    dependencies:
+      - package: KadrajCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
+        PRODUCT_NAME: Kadraj
+        INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/Kadraj.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        COMBINE_HIDPI_IMAGES: YES
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        CFBundleName: $(APP_DISPLAY_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, tr]
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSApplicationCategoryType: public.app-category.productivity
+        LSUIElement: true
+        KDRepositoryURL: $(APP_REPOSITORY_URL)
+        NSHumanReadableCopyright: Kadraj contributors, MIT License
+        NSCameraUsageDescription: The camera picture is shown in your recording. It never leaves this Mac.
+        NSMicrophoneUsageDescription: Your voice is added to the recording. It never leaves this Mac.
+        CFBundleURLTypes:
+          - CFBundleURLName: $(APP_BUNDLE_ID)
+            CFBundleURLSchemes: [$(APP_URL_SCHEME)]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Kadraj Project
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSTypeIsPackage: true
+            LSItemContentTypes: [io.github.kadraj.project]
+          - CFBundleTypeName: Image
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.png, public.jpeg, public.heic, public.tiff, org.webmproject.webp, com.microsoft.bmp, com.compuserve.gif]
+          - CFBundleTypeName: Video
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.mpeg-4, com.apple.quicktime-movie]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: io.github.kadraj.project
+            UTTypeDescription: Kadraj Project
+            UTTypeConformsTo: [com.apple.package, public.composite-content]
+            UTTypeTagSpecification:
+              public.filename-extension: [kadraj]
+        NSServices:
+          - NSMenuItem: { default: Annotate in Kadraj }
+            NSMessage: annotateImage
+            NSPortName: Kadraj
+            NSSendTypes: [public.png, public.tiff]
+            NSSendFileTypes: [public.image]
+          - NSMenuItem: { default: Copy Text from Image with Kadraj }
+            NSMessage: recognizeText
+            NSPortName: Kadraj
+            NSSendTypes: [public.png, public.tiff]
+            NSSendFileTypes: [public.image]
+  KadrajTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [App/Tests]
+    dependencies:
+      - target: Kadraj
+      - package: KadrajCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Kadraj.app/Contents/MacOS/Kadraj
+        BUNDLE_LOADER: $(TEST_HOST)
+schemes:
+  Kadraj:
+    build:
+      targets: { Kadraj: all, KadrajTests: [test] }
+    run: { config: Debug }
+    test:
+      config: Debug
+      targets:
+        - KadrajTests
+        - package: KadrajCore/KadrajCoreTests
+    profile: { config: Release }
+    archive: { config: Release }
