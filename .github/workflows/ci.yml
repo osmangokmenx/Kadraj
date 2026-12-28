@@ -12,14 +12,15 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: brew install xcodegen swiftlint
       - run: scripts/bootstrap.sh
+      # Only the project itself: every XcodeGen version writes the scheme a little differently.
       - name: The committed project matches project.yml
-        run: git diff --exit-code -- Kadraj.xcodeproj
+        run: git diff --exit-code -- Kadraj.xcodeproj/project.pbxproj
       - run: scripts/test.sh --lint
       - run: scripts/package.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Kadraj-unsigned
           path: build/*.dmg
