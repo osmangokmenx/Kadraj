@@ -5,8 +5,38 @@ enum EditorTool: String, CaseIterable, Identifiable {
     case select, crop, arrow, line, rectangle, filledRectangle, ellipse, pencil, highlighter, text, counter, redact, pixelate, blur, spotlight
     var id: String { rawValue }
 
-    /// Tools grouped for the bar.
-    static let groups: [[EditorTool]] = [[.select, .crop], [.arrow, .line, .rectangle, .filledRectangle, .ellipse, .pencil, .highlighter], [.text, .counter], [.redact, .pixelate, .blur, .spotlight]]
+    /// The bar shows one button per family; its members appear below the picture once it is chosen.
+    static let groups: [[Family]] = [[.select, .crop], [.arrow, .shapes, .pens, .text, .counter], [.hiding, .spotlight]]
+
+    enum Family: Int, Identifiable {
+        case select, crop, arrow, shapes, pens, text, counter, hiding, spotlight
+        var id: Int { rawValue }
+
+        var tools: [EditorTool] {
+            switch self {
+            case .select: [.select]
+            case .crop: [.crop]
+            case .arrow: [.arrow]
+            case .shapes: [.rectangle, .filledRectangle, .ellipse, .line]
+            case .pens: [.pencil, .highlighter]
+            case .text: [.text]
+            case .counter: [.counter]
+            case .hiding: [.redact, .pixelate, .blur]
+            case .spotlight: [.spotlight]
+            }
+        }
+
+        var title: String {
+            switch self {
+            case .shapes: String(localized: "Shapes")
+            case .pens: String(localized: "Draw")
+            case .hiding: String(localized: "Hide")
+            default: tools[0].title
+            }
+        }
+    }
+
+    var family: Family { Self.groups.joined().first { $0.tools.contains(self) } ?? .select }
 
     var title: String {
         switch self {

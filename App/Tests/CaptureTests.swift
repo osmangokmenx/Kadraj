@@ -205,6 +205,16 @@ final class CaptureTests: XCTestCase {
         XCTAssertEqual(item.pixelSize.height, 5 * 300 * view.display.scale, accuracy: 120, "the whole page, once")
     }
 
+    func testCapturedPictureFliesToItsCard() async throws {
+        let picture = try await SyntheticDesktop().window(9002).image, screen = try XCTUnwrap(NSScreen.screens.first)
+        guard let flight = CaptureFlight(picture, from: CGRect(x: 300, y: 300, width: 400, height: 300), fromOverlay: true) else { throw XCTSkip("Reduced motion is on") }
+        let item = await app.library.add(picture, scale: 2, app: "Charts")
+        app.cards.show(item, displayID: screen.displayID, flight: flight)
+        XCTAssertTrue(try XCTUnwrap(app.cards.cards.first).isArriving)
+        await TestApp.wait(until: { self.app.cards.cards.first?.isArriving == false })
+        XCTAssertEqual(app.cards.cards.first?.isArriving, false, "the card takes over from the flying picture")
+    }
+
     func testURLCommands() async throws {
         app.handle(try XCTUnwrap(URL(string: "kadraj://capture/area")))
         XCTAssertTrue(app.overlay.isOpen)

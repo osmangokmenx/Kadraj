@@ -18,18 +18,13 @@ struct EditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             ToolBar(model: model).frame(height: 52)
-            Divider()
             HStack(spacing: 0) {
-                CanvasView(model: model)
-                if model.showsBackground {
-                    Divider()
-                    BackgroundPanel(model: model).frame(width: 264).transition(.move(edge: .trailing))
-                }
+                CanvasView(model: model).stageSurface().padding(.horizontal, DS.Space.s)
+                if model.showsBackground { BackgroundPanel(model: model).frame(width: 256).transition(.move(edge: .trailing).combined(with: .opacity)) }
             }
-            Divider()
-            BottomBar(model: model).frame(height: 48)
+            BottomBar(model: model).frame(height: 52)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Color.chrome)
         .ignoresSafeArea()
         .withoutTopScrollEffect()
     }
@@ -38,22 +33,30 @@ struct EditorView: View {
 /// Everything to draw with in one row, and where the picture goes next to it.
 struct ToolBar: View {
     @Bindable var model: EditorModel
+    @Namespace private var selection
+    /// The member of a family that was used last comes back with it.
+    @State private var latest: [EditorTool.Family: EditorTool] = [:]
+
+    private func button(_ family: EditorTool.Family) -> some View {
+        let isSelected = model.tool.family == family, tool = isSelected ? model.tool : latest[family] ?? family.tools[0]
+        return IconButton(title: family.title, symbol: tool.symbol, isSelected: isSelected, size: 30, shortcut: family.tools.map(\.key).joined(separator: " "), group: selection) { model.tool = tool }
+    }
 
     var body: some View {
         HStack(spacing: DS.Space.s) {
             // Room for the window buttons.
             Color.clear.frame(width: 74, height: 1)
             Spacer(minLength: 0)
-            HStack(spacing: 1) {
+            HStack(spacing: 3) {
                 ForEach(EditorTool.groups.indices, id: \.self) { index in
                     if index > 0 { BarDivider(height: 16).padding(.horizontal, -2) }
-                    ForEach(EditorTool.groups[index]) { tool in
-                        IconButton(title: tool.title, symbol: tool.symbol, isSelected: model.tool == tool, size: 27, shortcut: tool.key) { model.tool = tool }
-                    }
+                    ForEach(EditorTool.groups[index]) { button($0) }
                 }
             }
-            .padding(3)
-            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .animation(DS.Motion.slide, value: model.tool)
+            .onChange(of: model.tool, initial: true) { latest[model.tool.family] = model.tool }
+            .padding(4)
+            .raisedSurface(radius: 11)
             Spacer(minLength: 0)
             HStack(spacing: 2) {
                 IconButton(title: String(localized: "Background"), symbol: "photo.artframe", isSelected: model.showsBackground, size: 28, shortcut: "⌘B") { withAnimation(DS.Motion.spring) { model.toggleBackgroundPanel() } }
@@ -90,6 +93,14 @@ struct BottomBar: View {
     }
 
     @ViewBuilder private var options: some View {
+        HStack(spacing: DS.Space.m) {
+            if model.tool.family.tools.count > 1 { FamilyPicker(model: model) }
+            details
+        }
+        .animation(DS.Motion.fade, value: model.tool.family)
+    }
+
+    @ViewBuilder private var details: some View {
         if model.tool == .crop {
             HStack(spacing: DS.Space.m) { CropOptions(model: model) }
         } else if model.optionTools.isEmpty {
@@ -105,6 +116,24 @@ struct BottomBar: View {
     private var outputSize: CGSize {
         let document = model.document
         return document.background?.layout(content: document.canvas.size, scale: document.scale).size ?? document.canvas.size
+    }
+}
+
+/// The members of the chosen family side by side.
+private struct FamilyPicker: View {
+    @Bindable var model: EditorModel
+    @Namespace private var selection
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(model.tool.family.tools) { tool in
+                IconButton(title: tool.title, symbol: tool.symbol, isSelected: model.tool == tool, size: 26, shortcut: tool.key, group: selection) { model.tool = tool }
+            }
+        }
+        .animation(DS.Motion.slide, value: model.tool)
+        .padding(3)
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .id(model.tool.family)
     }
 }
 
@@ -138,7 +167,7 @@ struct StyleOptions: View {
 
     var body: some View {
         if any(.pixelate, .blur, .redact) {
-            if !model.selection.isEmpty, tools.isSubset(of: [.redact, .pixelate, .blur]) {
+            if model.tool == .select, !model.selection.isEmpty, tools.isSubset(of: [.redact, .pixelate, .blur]) {
                 Picker("Method", selection: Binding { tools.contains(.redact) ? RedactionMethod.solid : tools.contains(.pixelate) ? .pixelate : .blur } set: { model.setRedaction($0) }) {
                     Text(EditorTool.redact.title).tag(RedactionMethod.solid)
                     Text(EditorTool.pixelate.title).tag(RedactionMethod.pixelate)
@@ -152,7 +181,7 @@ struct StyleOptions: View {
         }
         if any(.spotlight) { slider(String(localized: "Darkness"), bind(\.intensity), 0...1, "circle.lefthalf.filled") }
         if any(.arrow, .line, .rectangle, .filledRectangle, .ellipse, .pencil, .highlighter, .text, .counter) {
-            SwatchPicker(selection: bind(\.color), custom: model.app.settings.value.editor.customColors, isCompact: isCompact) { model.addCustomColor($0) }
+            SwatchPicker(selection: bind(\.color), custom: model.app.settings.value.editor.customColors, isCompact: true) { model.addCustomColor($0) }
         }
         if any(.arrow, .line, .rectangle, .ellipse, .pencil, .highlighter) { widths }
         if any(.arrow) {

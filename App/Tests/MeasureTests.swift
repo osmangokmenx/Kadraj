@@ -38,7 +38,7 @@ final class MeasureTests: XCTestCase {
         // Not the measurement at the real pointer, which may arrive first.
         let point = CGPoint(x: (bar.midX * scale).rounded(.down), y: (bar.midY * scale).rounded(.down))
         await TestApp.wait(until: { if case .gaps(point, _) = view.live?.shape { true } else { false } })
-        XCTAssertEqual(try XCTUnwrap(view.live?.rect.width) / scale, bar.width, accuracy: 1)
+        XCTAssertEqual(try XCTUnwrap(view.live?.rect.width) / scale, bar.width, accuracy: 2 / scale)
         XCTAssertEqual(view.live?.rect.height, 0, "one direction at a time")
         view.press(at: bar.center)
         view.release(at: bar.center)
@@ -63,7 +63,7 @@ final class MeasureTests: XCTestCase {
         let place = CGPoint(x: bar.midX + 9, y: bar.midY)
         click(place)
         XCTAssertEqual(view.kept.map(\.axis), [.vertical])
-        XCTAssertEqual(view.kept[0].rect.height / scale, bar.height, accuracy: 1)
+        XCTAssertEqual(view.kept[0].rect.height / scale, bar.height, accuracy: 2 / scale)
         XCTAssertEqual(view.kept[0].rect.width, 0)
         XCTAssertEqual(view.kept[0].lines(scale: scale).count, 3, "one line with two end marks")
         click(place)

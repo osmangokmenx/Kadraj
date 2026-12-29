@@ -40,8 +40,9 @@ struct SyntheticDesktop: ScreenCapturing {
     }
 
     func frames(_ rect: CGRect, display: CGDirectDisplayID, options: CaptureOptions) async throws -> AsyncStream<SendableImage> {
-        let long = try await MainActor.run { SendableImage(try Self.article(width: rect.width, height: rect.height * 5, scale: 2)) }
-        let height = Int(rect.height * 2), total = long.height
+        let scale = await MainActor.run { DisplayLayout.current.display(id: display)?.scale ?? 2 }
+        let long = try await MainActor.run { SendableImage(try Self.article(width: rect.width, height: rect.height * 5, scale: scale)) }
+        let height = Int(rect.height * scale), total = long.height
         return AsyncStream { continuation in
             let task = Task.detached {
                 var y = 0

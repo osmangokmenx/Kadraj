@@ -32,6 +32,7 @@ struct RecordingBar: View {
         let paused = recorder.phase == .paused
         HStack(spacing: 7) {
             Circle().fill(paused ? Color.yellow : Color.red).frame(width: 9, height: 9)
+                .background { if !paused, !DS.Motion.reduced { Pulse() } }
             Text(verbatim: CardView.time(recorder.elapsed)).font(.system(size: 14, weight: .semibold, design: .rounded).monospacedDigit()).lineLimit(1).fixedSize()
         }
         .accessibilityElement(children: .ignore)
@@ -85,5 +86,17 @@ struct LevelMeter: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Microphone level")
         .accessibilityValue(Text(Double(level), format: .percent.precision(.fractionLength(0))))
+    }
+}
+
+/// A calm ring around the recording light, once every two seconds.
+private struct Pulse: View {
+    var body: some View {
+        Circle().stroke(Color.red, lineWidth: 1.5)
+            .keyframeAnimator(initialValue: 0.0, repeating: true) { ring, time in ring.scaleEffect(1 + time * 1.3).opacity((1 - time) * 0.7) } keyframes: { _ in
+                CubicKeyframe(1, duration: 1.1)
+                LinearKeyframe(1, duration: 0.9)
+            }
+            .accessibilityHidden(true)
     }
 }

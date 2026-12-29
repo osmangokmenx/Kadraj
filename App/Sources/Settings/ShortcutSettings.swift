@@ -92,12 +92,15 @@ struct ShortcutField: View {
     var body: some View {
         HStack(spacing: 4) {
             Button(action: onStart) {
-                Text(isRecording ? String(localized: "Press keys…") : combo.map(KeyNames.label) ?? String(localized: "None"))
-                    .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .foregroundStyle(isRecording ? Color.accent : combo == nil ? .secondary : .primary)
-                    .frame(minWidth: 104, minHeight: 24)
-                    .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(isRecording ? Color.accent : Color.primary.opacity(0.12)))
+                Group {
+                    if let combo, !isRecording { KeyCaps(text: KeyNames.label(combo)) } else {
+                        Text(isRecording ? String(localized: "Press keys…") : String(localized: "None")).font(.system(size: 12, weight: .medium)).foregroundStyle(isRecording ? Color.accent : .secondary)
+                            .padding(.horizontal, 10).frame(height: 24)
+                            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(isRecording ? Color.accent : .clear))
+                    }
+                }
+                .frame(minWidth: 104, minHeight: 26, alignment: .trailing).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .background { if isRecording { KeyCatcher(onKey: onKey) } }

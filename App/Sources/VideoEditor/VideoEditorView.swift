@@ -8,21 +8,16 @@ struct VideoEditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             VideoTopBar(model: model, showsInspector: $showsInspector).frame(height: 52)
-            Divider()
             HStack(spacing: 0) {
-                VideoStage(model: model)
-                if showsInspector, model.cropping == nil {
-                    Divider()
-                    VideoInspector(model: model).frame(width: 264).transition(.move(edge: .trailing))
-                }
+                VideoStage(model: model).stageSurface().padding(.horizontal, DS.Space.s)
+                if showsInspector, model.cropping == nil { VideoInspector(model: model).frame(width: 256).transition(.move(edge: .trailing).combined(with: .opacity)) }
             }
-            Divider()
             if model.cropping == nil { TransportBar(model: model).frame(height: 50) } else { CropBar(model: model).frame(height: 50) }
             Timeline(model: model).frame(height: TimelineContent.height)
                 .opacity(model.cropping == nil ? 1 : 0.35).allowsHitTesting(model.cropping == nil)
                 .background(Color.primary.opacity(0.03))
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Color.chrome)
         .ignoresSafeArea()
         .withoutTopScrollEffect()
         .sheet(item: $model.export) { export in VideoExportSheet(model: export) { model.export = nil }.interactiveDismissDisabled(export.isRunning) }
@@ -82,7 +77,6 @@ struct VideoStage: View {
             if !model.isReady { ProgressView().controlSize(.large) }
         }
         .frame(minWidth: 320, maxWidth: .infinity, minHeight: 180, maxHeight: .infinity)
-        .background(Color(nsColor: .underPageBackgroundColor).opacity(0.55))
         .clipped()
     }
 }
@@ -110,9 +104,9 @@ struct TransportBar: View {
             HStack(spacing: DS.Space.xs) {
                 IconButton(title: String(localized: "Previous Frame"), symbol: "backward.frame.fill", shortcut: "←") { model.stepFrames(-1) }
                 Button { model.togglePlay() } label: {
-                    Image(systemName: model.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 15)).frame(width: 34, height: 34).background(Color.primary.opacity(0.1), in: Circle()).contentShape(Circle())
+                    Image(systemName: model.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 15)).foregroundStyle(.white).contentTransition(.symbolEffect(.replace)).frame(width: 36, height: 36).background(DS.signature, in: Circle()).shadow(color: .accent.opacity(0.3), radius: 5, y: 2).contentShape(Circle())
                 }
-                .buttonStyle(.plain).help(model.isPlaying ? "Pause (Space)" : "Play (Space)").accessibilityLabel(model.isPlaying ? "Pause" : "Play")
+                .buttonStyle(RoundButtonStyle()).help(model.isPlaying ? "Pause (Space)" : "Play (Space)").accessibilityLabel(model.isPlaying ? "Pause" : "Play")
                 IconButton(title: String(localized: "Next Frame"), symbol: "forward.frame.fill", shortcut: "→") { model.stepFrames(1) }
             }
             HStack(spacing: DS.Space.s) {
@@ -140,6 +134,10 @@ struct TransportBar: View {
     }
 }
 
+private struct RoundButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label.pressed(configuration.isPressed, scale: 0.9) }
+}
+
 /// Text button with a plate on hover, for bars.
 struct QuietButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { Plate(configuration: configuration) }
@@ -153,6 +151,7 @@ struct QuietButtonStyle: ButtonStyle {
             let shape = RoundedRectangle(cornerRadius: DS.Radius.control, style: .continuous)
             configuration.label.padding(.horizontal, 9).frame(height: 28)
                 .background(shape.fill(Color.primary.opacity(configuration.isPressed ? 0.18 : hovering && isEnabled ? 0.1 : 0)))
+                .pressed(configuration.isPressed)
                 .contentShape(shape).opacity(isEnabled ? 1 : 0.35).onHover { hovering = $0 }.animation(DS.Motion.fade, value: hovering)
         }
     }

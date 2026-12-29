@@ -14,6 +14,10 @@ final class CardStack {
         /// 1 → 0 while the card waits to close itself.
         var remaining = 1.0
         var progressText: String?
+        /// Short confirmation on the card itself before it goes away.
+        var finished: String?
+        /// The picture is still on its way; the card appears when it lands.
+        @ObservationIgnored fileprivate(set) var isArriving = false
         @ObservationIgnored fileprivate(set) var panel: CardPanel?
         @ObservationIgnored fileprivate(set) var displayID: UInt32
         init(item: CaptureItem, displayID: UInt32) {
@@ -36,8 +40,11 @@ final class CardStack {
     // MARK: Adding and removing
 
     @discardableResult
-    func show(_ item: CaptureItem, displayID: UInt32?) -> Card {
-        if let existing = cards.first(where: { $0.item.id == item.id }) { return existing }
+    func show(_ item: CaptureItem, displayID: UInt32?, flight: CaptureFlight? = nil) -> Card {
+        if let existing = cards.first(where: { $0.item.id == item.id }) {
+            flight?.dissolve()
+            return existing
+        }
         closed.removeAll { $0.id == item.id }
         let target = switch settings.display {
         case .captured: displayID.flatMap { NSScreen.withID($0) }?.displayID ?? NSScreen.underPointer?.displayID
@@ -49,10 +56,18 @@ final class CardStack {
         card.panel = panel
         cards.insert(card, at: 0)
         let frames = layout(), frame = frames[card.id] ?? .zero
-        // Slides in from the nearest screen edge.
-        let isLeft = settings.corner == .topLeft || settings.corner == .bottomLeft
-        panel.setFrame(DS.Motion.reduced ? frame : frame.offsetBy(dx: isLeft ? -40 : 40, dy: 0), display: true)
+        // Only to a card on the screen it comes from. Otherwise it slides in from the nearest screen edge.
+        let flies = flight != nil && (displayID == nil || displayID == card.displayID), isLeft = settings.corner == .topLeft || settings.corner == .bottomLeft
+        card.isArriving = flies
+        panel.setFrame(DS.Motion.reduced || flies ? frame : frame.offsetBy(dx: isLeft ? -40 : 40, dy: 0), display: true)
         panel.alphaValue = 0
+        if flies {
+            flight?.land(on: frame, radius: CardView.radius) { [weak card] in
+                guard let card else { return }
+                card.isArriving = false
+                card.panel?.alphaValue = 1
+            }
+        } else { flight?.dissolve() }
         panel.orderFrontRegardless()
         arrange(frames)
         runTimer()
@@ -129,12 +144,12 @@ final class CardStack {
             }
         }
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = DS.Motion.duration(DS.Motion.standard)
-            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
+            context.duration = DS.Motion.duration(0.34)
+            context.timingFunction = DS.Motion.settle
             for card in cards {
                 guard let frame = frames[card.id], let panel = card.panel else { continue }
                 panel.animator().setFrame(frame, display: true)
-                panel.animator().alphaValue = 1
+                if !card.isArriving { panel.animator().alphaValue = 1 }
             }
         }
     }
@@ -154,7 +169,7 @@ final class CardStack {
                 try? await Task.sleep(for: .milliseconds(100))
                 guard let self, !cards.isEmpty, settings.autoClose > 0 else { break }
                 // Reading one card pauses all of them, so nothing moves under the pointer.
-                guard !cards.contains(where: { $0.isHovering || $0.isFocused || $0.confirmsDelete || $0.progressText != nil }) else { continue }
+                guard !cards.contains(where: { $0.isHovering || $0.isFocused || $0.confirmsDelete || $0.progressText != nil || $0.finished != nil }) else { continue }
                 for card in cards {
                     card.remaining -= 0.1 / settings.autoClose
                     if card.remaining <= 0 { close(card) }
@@ -196,16 +211,12 @@ final class CardStack {
         case .copy:
             run { [self] in
                 try await app.library.copy(item)
-                Feedback.play(.done)
-                Feedback.show(String(localized: "Copied"), symbol: "doc.on.doc.fill")
-                close(card)
+                await finish(card, String(localized: "Copied"))
             }
         case .save:
             run { [self] in
                 let url = try await app.library.save(item)
-                Feedback.play(.done)
-                Feedback.show(String(localized: "Saved to \(url.deletingLastPathComponent().lastPathComponent)"), symbol: "square.and.arrow.down.fill")
-                close(card)
+                await finish(card, String(localized: "Saved to \(url.deletingLastPathComponent().lastPathComponent)"))
             }
         case .open:
             if item.isPicture {
@@ -241,6 +252,15 @@ final class CardStack {
             }
         case .close: close(card)
         }
+    }
+
+    /// The card itself says that it worked, then leaves.
+    private func finish(_ card: Card, _ message: String) async {
+        Feedback.play(.done)
+        card.finished = message
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: message, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        try? await Task.sleep(for: .seconds(0.55))
+        close(card)
     }
 
     private func run(_ work: @escaping () async throws -> Void) {

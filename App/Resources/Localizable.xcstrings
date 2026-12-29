@@ -309,6 +309,16 @@
         }
       }
     },
+    "A window is framed, captured and kept as a card in the corner." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir pencere kadrajlanıyor, çekiliyor ve köşede kart olarak duruyor."
+          }
+        }
+      }
+    },
     "About" : {
       "localizations" : {
         "tr" : {
@@ -365,16 +375,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gölge ekle"
-          }
-        }
-      }
-    },
-    "Add arrows, text and backgrounds, and hide private details" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ok, metin ve arka plan ekle, özel bilgileri gizle"
           }
         }
       }
@@ -993,16 +993,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pencere Çek"
-          }
-        }
-      }
-    },
-    "Capture an area, a window, a whole screen or a long page" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bir alanı, pencereyi, tüm ekranı ya da uzun bir sayfayı çek"
           }
         }
       }
@@ -1943,6 +1933,16 @@
         }
       }
     },
+    "Draw" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çiz"
+          }
+        }
+      }
+    },
     "Drawing canvas" : {
       "localizations" : {
         "tr" : {
@@ -2519,6 +2519,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gizli"
+          }
+        }
+      }
+    },
+    "Hide" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizle"
           }
         }
       }
@@ -4253,16 +4263,6 @@
         }
       }
     },
-    "Record sharp video with sound, clicks, keys and your camera" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ses, tıklama, tuş ve kamerayla net video kaydet"
-          }
-        }
-      }
-    },
     "Record the Mac's sound" : {
       "localizations" : {
         "tr" : {
@@ -4995,6 +4995,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Biçim"
+          }
+        }
+      }
+    },
+    "Shapes" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şekiller"
           }
         }
       }

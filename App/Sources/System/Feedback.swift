@@ -4,11 +4,17 @@ import SwiftUI
 
 /// Short sounds and messages.
 enum Feedback {
-    enum Sound: String { case capture = "Tink", done = "Pop", stop = "Bottle" }
+    /// Made for Kadraj by scripts/make-sounds.py.
+    enum Sound: String, CaseIterable { case capture = "Capture", done = "Done", stop = "Stop" }
+    private static var loaded: [Sound: NSSound] = [:]
 
     static func play(_ sound: Sound) {
         guard AppController.shared.settings.value.general.playSounds else { return }
-        NSSound(named: sound.rawValue)?.play()
+        guard let player = loaded[sound] ?? Bundle.main.url(forResource: sound.rawValue, withExtension: "wav").flatMap({ NSSound(contentsOf: $0, byReference: false) }) else { return }
+        loaded[sound] = player
+        // Quick captures cut the sound of the one before.
+        if player.isPlaying { player.stop() }
+        player.play()
     }
 
     private static var toast: FloatingPanel?

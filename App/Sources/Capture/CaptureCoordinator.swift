@@ -8,6 +8,8 @@ final class CaptureCoordinator {
     private(set) var scrolling: ScrollCaptureSession?
     /// Replaces the configured actions for one capture, for example from a URL.
     private var overrideAction: AfterCaptureAction?
+    /// Started with the capture that is being finished.
+    private var flight: CaptureFlight?
 
     init(app: AppController) { self.app = app }
 
@@ -32,6 +34,10 @@ final class CaptureCoordinator {
         app.overlay.begin(request) { [weak self] result in
             guard let self, var result else { return }
             if delay > 0 { result.delay = delay }
+            // Begins in the same moment the overlay goes away, so the screen never shows a frame in between.
+            if result.delay == 0, result.mode == .area, case .area(let display, let rect, let image?) = result.target {
+                flight = CaptureFlight(image, from: DisplayLayout.current.global(rect, from: display), fromOverlay: true)
+            }
             Task { await self.handle(result) }
         }
     }
@@ -44,7 +50,7 @@ final class CaptureCoordinator {
         run { [self] in
             guard await wait(delay, over: NSScreen.underPointer?.frame) else { return }
             let shots = try await app.capturer.snapshots(ids, options: options)
-            for shot in shots { await finish(shot.image, scale: shot.scale, displayID: shot.displayID) }
+            for shot in shots { await finish(shot.image, scale: shot.scale, displayID: shot.displayID, from: NSScreen.withID(shot.displayID)?.frame) }
         }
     }
 
@@ -87,14 +93,14 @@ final class CaptureCoordinator {
                 let picture = if let image { image } else { try await app.capturer.region(rect, display: display.id, options: options) }
                 try await recognize(picture)
             case (_, .area(let display, let rect, let image)):
-                if let image { await finish(image, scale: display.scale, displayID: display.id) } else { try await captureArea(display, rect, delay: result.delay) }
+                if let image { await finish(image, scale: display.scale, displayID: display.id, from: DisplayLayout.current.global(rect, from: display)) } else { try await captureArea(display, rect, delay: result.delay) }
             case (_, .window(let window)): try await captureWindow(window, delay: result.delay)
             case (_, .screen(let display, let image)):
                 if let image {
-                    await finish(image, scale: display.scale, displayID: display.id)
+                    await finish(image, scale: display.scale, displayID: display.id, from: display.frame)
                 } else {
                     guard await wait(result.delay, over: display.frame) else { return }
-                    for shot in try await app.capturer.snapshots([display.id], options: options) { await finish(shot.image, scale: shot.scale, displayID: shot.displayID) }
+                    for shot in try await app.capturer.snapshots([display.id], options: options) { await finish(shot.image, scale: shot.scale, displayID: shot.displayID, from: display.frame) }
                 }
             case (_, .color(let color)): copyColor(color)
             }
@@ -103,7 +109,7 @@ final class CaptureCoordinator {
 
     private func captureArea(_ display: DisplayInfo, _ rect: CGRect, delay: Int) async throws {
         guard await wait(delay, over: DisplayLayout.current.global(rect, from: display)) else { return }
-        await finish(try await app.capturer.region(rect, display: display.id, options: options), scale: display.scale, displayID: display.id)
+        await finish(try await app.capturer.region(rect, display: display.id, options: options), scale: display.scale, displayID: display.id, from: DisplayLayout.current.global(rect, from: display))
     }
 
     private func captureWindow(_ window: WindowInfo, delay: Int) async throws {
@@ -119,16 +125,18 @@ final class CaptureCoordinator {
         let image = try await Task.detached(priority: .userInitiated) {
             SendableImage(try WindowComposer.compose(shot.image.cgImage, scale: shot.scale, backdrop: backdrop, padding: settings.windowPadding, shadow: settings.windowShadow))
         }.value
-        await finish(image, scale: shot.scale, displayID: display?.id, app: window.appName, title: window.title)
+        await finish(image, scale: shot.scale, displayID: display?.id, app: window.appName, title: window.title, from: CGRect(center: frame.center, size: CGSize(width: image.size.width / shot.scale, height: image.size.height / shot.scale)))
     }
 
-    /// Adds the capture and runs the after-capture actions.
-    func finish(_ image: SendableImage, kind: CaptureKind = .screenshot, scale: CGFloat, displayID: UInt32?, app name: String? = nil, title: String? = nil) async {
+    /// Adds the capture and runs the after-capture actions. With `from`, the picture visibly leaves that place.
+    func finish(_ image: SendableImage, kind: CaptureKind = .screenshot, scale: CGFloat, displayID: UInt32?, app name: String? = nil, title: String? = nil, from: CGRect? = nil) async {
+        let flight = self.flight ?? from.flatMap { CaptureFlight(image, from: $0, fromOverlay: false) }
+        self.flight = nil
         Feedback.play(.capture)
         let item = await app.library.add(image, kind: kind, scale: scale, app: name, title: title)
         let actions = overrideAction.map { [$0] } ?? app.settings.value.afterCapture.actions
         overrideAction = nil
-        app.perform(Set(actions), on: item, displayID: displayID)
+        app.perform(Set(actions), on: item, displayID: displayID, flight: flight)
     }
 
     private func copyColor(_ color: RGBAColor) {

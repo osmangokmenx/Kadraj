@@ -7,6 +7,7 @@ struct OverlayToolbar: View {
     let session: SelectionOverlay
     @Bindable var model: OverlayModel
     let accessory: AnyView?
+    @Namespace private var selection
 
     var body: some View {
         VStack(spacing: 10) {
@@ -16,6 +17,8 @@ struct OverlayToolbar: View {
                 BarDivider()
                 IconButton(title: String(localized: "Close"), symbol: "xmark", size: 28, tint: .secondary, shortcut: "⎋") { session.cancel() }.padding(.horizontal, 3)
             }
+            .animation(DS.Motion.slide, value: model.mode)
+            .animation(DS.Motion.slide, value: model.recordSource)
             .padding(6)
             .panelSurface()
         }
@@ -30,7 +33,7 @@ struct OverlayToolbar: View {
             ForEach(OverlayMode.groups[index]) { mode in
                 let selected = model.hasChosen && model.mode == mode
                 Button { session.choose(mode) } label: { TileLabel(title: mode.title, symbol: mode.symbol) }
-                    .buttonStyle(TileStyle(isSelected: selected))
+                    .buttonStyle(TileStyle(isSelected: selected, group: selection))
                     .help("\(mode.title) (\(mode.key))")
                     .accessibilityLabel(mode.title)
                     .accessibilityAddTraits(selected ? .isSelected : [])
@@ -55,7 +58,7 @@ struct OverlayToolbar: View {
         ForEach(RecordSource.allCases) { source in
             let selected = model.recordSource == source
             Button { session.setRecordSource(source) } label: { TileLabel(title: source.mode.title, symbol: source.mode.symbol) }
-                .buttonStyle(TileStyle(isSelected: selected))
+                .buttonStyle(TileStyle(isSelected: selected, group: selection))
                 .accessibilityLabel(source.mode.title).accessibilityAddTraits(selected ? .isSelected : [])
         }
         if let accessory {

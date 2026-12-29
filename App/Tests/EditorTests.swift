@@ -15,7 +15,8 @@ final class EditorTests: XCTestCase {
     private var window: NSWindow!
 
     override func setUp() async throws {
-        let picture = try await SyntheticDesktop().window(9001).image, images = ImageStore(), id = images.add(picture.cgImage)
+        // The same size on every Mac, whatever display it has.
+        let picture = SendableImage(try SyntheticDesktop.windowImage(0, size: CGSize(width: 818, height: 628), scale: 2)), images = ImageStore(), id = images.add(picture.cgImage)
         TestApp.shared.settings.value.editor = EditorSettings()
         model = EditorModel(document: AnnotationDocument(baseImage: id, baseSize: picture.size, scale: 2), images: images, name: "Test", url: nil, app: TestApp.shared)
         scroll = CanvasScrollView(model: model)
@@ -118,6 +119,13 @@ final class EditorTests: XCTestCase {
         canvas.press(at: CGPoint(x: 600, y: 700))
         canvas.endEditing(commit: true)
         XCTAssertEqual(model.document, before)
+    }
+
+    func testEveryToolBelongsToOneButton() {
+        let tools = EditorTool.groups.joined().flatMap(\.tools)
+        XCTAssertEqual(tools.count, EditorTool.allCases.count)
+        XCTAssertEqual(Set(tools), Set(EditorTool.allCases))
+        XCTAssertTrue(tools.allSatisfy { $0.family.tools.contains($0) })
     }
 
     func testCropAndCanvasExpansion() {

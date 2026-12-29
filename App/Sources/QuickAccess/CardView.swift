@@ -9,8 +9,9 @@ struct CardView: View {
     let width: CGFloat
 
     private var item: CaptureItem { card.item }
-    private var showsActions: Bool { card.isHovering || card.isFocused || card.confirmsDelete }
-    private let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+    private var showsActions: Bool { card.isHovering || card.isFocused || card.confirmsDelete || card.finished != nil }
+    static let radius: CGFloat = 18
+    private let shape = RoundedRectangle(cornerRadius: CardView.radius, style: .continuous)
 
     private var height: CGFloat {
         let ratio = item.pixelSize.width > 0 ? item.pixelSize.height / item.pixelSize.width : 0.6
@@ -25,7 +26,11 @@ struct CardView: View {
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { stack.perform(.open, on: card) }
             }
-            .overlay { if card.confirmsDelete { confirmation } else { actions.opacity(showsActions ? 1 : 0).allowsHitTesting(showsActions) } }
+            .overlay {
+                if let message = card.finished { finished(message) } else if card.confirmsDelete { confirmation } else {
+                    actions.scaleEffect(showsActions || DS.Motion.reduced ? 1 : 0.94).opacity(showsActions ? 1 : 0).allowsHitTesting(showsActions)
+                }
+            }
             .overlay(alignment: .bottomLeading) {
                 if card.remaining < 0.995, !showsActions {
                     Capsule().fill(.white.opacity(0.85)).frame(width: max(4, (width - 20) * card.remaining), height: 3).padding(10).shadow(radius: 2)
@@ -34,10 +39,11 @@ struct CardView: View {
             }
             .clipShape(shape)
             // Light outside, dark inside: visible on any desktop and any picture.
-            .overlay(shape.strokeBorder(Color.white.opacity(0.35)).allowsHitTesting(false))
+            .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.6), .white.opacity(0.22)], startPoint: .top, endPoint: .bottom)).allowsHitTesting(false))
             .overlay(shape.strokeBorder(Color.accent, lineWidth: 2.5).opacity(card.isFocused ? 1 : 0).allowsHitTesting(false))
             .environment(\.colorScheme, .dark)
-            .animation(DS.Motion.fade, value: showsActions)
+            .animation(DS.Motion.slide, value: showsActions)
+            .animation(DS.Motion.spring, value: card.finished)
             .onHover { card.isHovering = $0 }
             .contextMenu { menu }
     }
@@ -121,6 +127,16 @@ struct CardView: View {
         Button(title) { stack.perform(action, on: card) }.buttonStyle(CardButtonStyle(isRound: false)).help("\(title) (\(key))")
     }
 
+    private func finished(_ message: String) -> some View {
+        VStack(spacing: 9) {
+            Image(systemName: "checkmark").font(.system(size: 19, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 44, height: 44).background(DS.signature, in: Circle()).shadow(color: .accent.opacity(0.5), radius: 10)
+                .transition(.scale(scale: 0.4).combined(with: .opacity))
+            Text(verbatim: message).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white).lineLimit(1).truncationMode(.middle).padding(.horizontal, 12)
+        }
+        .transition(DS.Motion.reduced ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
+    }
+
     private var confirmation: some View {
         VStack(spacing: DS.Space.m) {
             Text("Delete this?").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
@@ -163,7 +179,10 @@ struct CardButtonStyle: ButtonStyle {
                 .foregroundStyle(Color.black.opacity(0.85))
                 .padding(.horizontal, isRound ? 0 : 14)
                 .frame(minWidth: isRound ? 27 : 84, minHeight: isRound ? 27 : 33)
-                .background(Capsule().fill(.white.opacity(configuration.isPressed ? 0.65 : hovering ? 1 : 0.85)))
+                .background(Capsule().fill(.white.opacity(configuration.isPressed ? 0.75 : hovering ? 1 : 0.85)).shadow(color: .black.opacity(0.22), radius: 4, y: 1))
+                .scaleEffect(hovering && !configuration.isPressed && !DS.Motion.reduced ? 1.04 : 1)
+                .animation(DS.Motion.press, value: hovering)
+                .pressed(configuration.isPressed, scale: 0.9)
                 .contentShape(Capsule())
                 .onHover { hovering = $0 }
                 .animation(DS.Motion.fade, value: hovering)

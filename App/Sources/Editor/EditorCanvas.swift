@@ -886,7 +886,7 @@ final class CanvasScrollView: NSScrollView {
         clip.drawsBackground = false
         contentView = clip
         drawsBackground = true
-        backgroundColor = NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(white: 0.11, alpha: 1) : NSColor(white: 0.9, alpha: 1) }
+        backgroundColor = DS.Palette.stage
         documentView = canvas
         hasVerticalScroller = true
         hasHorizontalScroller = true

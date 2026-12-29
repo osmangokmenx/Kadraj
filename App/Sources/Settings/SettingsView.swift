@@ -44,19 +44,11 @@ struct SettingsView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            List(SettingsTab.allCases, selection: Binding<SettingsTab?> { route.tab } set: { if let tab = $0 { route.tab = tab } }) { tab in
-                Label(tab.title, systemImage: tab.symbol).tag(tab)
-            }
-            .listStyle(.sidebar)
-            .scrollContentBackground(.hidden)
-            .background(Color.primary.opacity(0.035).ignoresSafeArea())
-            // Fixed, so the longest Turkish label always fits.
-            .frame(width: 210)
-            Divider().ignoresSafeArea()
+            SettingsSidebar(route: route)
             // The title has its own place above the page, so rows never scroll through it.
             VStack(spacing: 0) {
                 if route.tab != .about {
-                    Text(route.tab.title).font(.system(size: 20, weight: .semibold)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 28).padding(.bottom, DS.Space.s)
+                    Text(route.tab.title).font(.system(size: 22, weight: .bold)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 28).padding(.bottom, DS.Space.s)
                     Divider().opacity(isScrolled ? 1 : 0)
                 }
                 page
@@ -68,6 +60,7 @@ struct SettingsView: View {
             }
             .withoutTopScrollEffect()
             .onChange(of: route.tab) { isScrolled = false }
+            .background(Color.chrome.ignoresSafeArea())
         }
     }
 
@@ -82,6 +75,50 @@ struct SettingsView: View {
         case .history: HistorySettingsView(app: app, store: store)
         case .permissions: PermissionSettingsView(permissions: app.permissions)
         case .about: AboutView(app: app, store: store)
+        }
+    }
+}
+
+/// The sections. The mark slides to the chosen one, and the arrow keys move it.
+private struct SettingsSidebar: View {
+    @Bindable var route: SettingsRoute
+    @Namespace private var selection
+    @State private var hovered: SettingsTab?
+    private let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(SettingsTab.allCases) { tab in
+                let isSelected = route.tab == tab
+                Button { route.tab = tab } label: {
+                    HStack(spacing: 9) {
+                        Image(systemName: tab.symbol).font(.system(size: 14, weight: .medium)).symbolVariant(isSelected && tab != .shortcuts ? .fill : .none).frame(width: 22)
+                        Text(tab.title).font(.system(size: 13, weight: isSelected ? .semibold : .medium)).lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(isSelected ? Color.white : .primary)
+                    .padding(.horizontal, 8).frame(height: 32)
+                    .background { if isSelected { SelectionPlate(shape: shape, group: selection) } else if hovered == tab { shape.fill(Color.primary.opacity(0.07)) } }
+                    .contentShape(shape)
+                }
+                .buttonStyle(.plain)
+                .onHover { hovered = $0 ? tab : hovered == tab ? nil : hovered }
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+            Spacer(minLength: 0)
+        }
+        .animation(DS.Motion.slide, value: route.tab)
+        .animation(DS.Motion.fade, value: hovered)
+        .padding(.horizontal, 10).padding(.top, DS.Space.s)
+        // Fixed, so the longest Turkish label always fits.
+        .frame(width: 212)
+        .frame(maxHeight: .infinity)
+        .background(Color.stage.opacity(0.55).ignoresSafeArea())
+        .focusable().focusEffectDisabled()
+        .onMoveCommand { direction in
+            let tabs = SettingsTab.allCases, index = tabs.firstIndex(of: route.tab) ?? 0
+            if direction == .up, index > 0 { route.tab = tabs[index - 1] }
+            if direction == .down, index < tabs.count - 1 { route.tab = tabs[index + 1] }
         }
     }
 }
@@ -605,10 +642,10 @@ struct AboutView: View {
 
     var body: some View {
         VStack(spacing: DS.Space.m) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 104, height: 104).accessibilityHidden(true)
-            Text(verbatim: Brand.name).font(.largeTitle.weight(.semibold))
+            FramedIcon().padding(.bottom, DS.Space.s)
+            Text(verbatim: Brand.name).font(.system(size: 30, weight: .bold))
             Text("Version \(Brand.version)").foregroundStyle(.secondary).monospacedDigit().help("Build \(Brand.build)")
-            Text("Your captures never leave this Mac. No account and no tracking.").multilineTextAlignment(.center).frame(maxWidth: 380).fixedSize(horizontal: false, vertical: true)
+            Text("Your captures never leave this Mac. No account and no tracking.").multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 380).fixedSize(horizontal: false, vertical: true)
             if app.updater.isSupported { UpdateSection(updater: app.updater, store: store).padding(.top, DS.Space.s) }
             HStack(spacing: DS.Space.l) {
                 if let url = Brand.repository { Link("Source Code", destination: url) }
@@ -619,6 +656,27 @@ struct AboutView: View {
         }
         .padding(DS.Space.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// The icon, being framed: the corners lock around it when the page opens.
+private struct FramedIcon: View {
+    @State private var isLocked = false
+
+    var body: some View {
+        let gap: CGFloat = isLocked ? 0 : 26
+        Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 88, height: 88)
+            .shadow(color: .accent.opacity(0.35), radius: 26, y: 8)
+            .padding(14)
+            .overlay {
+                ZStack {
+                    FrameCorners(arm: 20, radius: 6).stroke(Color.primary.opacity(0.75), style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
+                    FrameCorners(arm: 20, radius: 6, isSecond: true).stroke(DS.signature, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
+                }
+                .padding(-gap).opacity(isLocked ? 1 : 0)
+            }
+            .onAppear { withAnimation(DS.Motion.reduced ? nil : .spring(response: 0.42, dampingFraction: 0.58).delay(0.12)) { isLocked = true } }
+            .accessibilityHidden(true)
     }
 }
 
@@ -638,7 +696,7 @@ private struct UpdateSection: View {
             Toggle("Check once a day", isOn: $store.value.general.checksForUpdates).toggleStyle(SwitchRowStyle()).padding(.vertical, DS.Space.m)
         }
         .padding(.horizontal, DS.Space.l)
-        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: DS.Radius.card, style: .continuous))
+        .raisedSurface()
         .frame(maxWidth: 420)
     }
 
@@ -658,7 +716,7 @@ private struct UpdateSection: View {
         case .checking, .installing: ProgressView().controlSize(.small)
         case .available:
             Button("What’s New") { updater.openPage() }.buttonStyle(.link)
-            Button("Update") { Task { await updater.install() } }.buttonStyle(.borderedProminent)
+            Button("Update") { Task { await updater.install() } }.buttonStyle(PrimaryButtonStyle(height: 26))
         case .failed: Button("Release Page") { updater.openPage() }
         case .idle, .upToDate: Button("Check Now") { Task { await updater.check() } }
         }

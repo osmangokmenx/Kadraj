@@ -135,8 +135,8 @@ final class AppController {
     }
 
     /// After-capture actions, for screenshots and recordings alike.
-    func perform(_ actions: Set<AfterCaptureAction>, on item: CaptureItem, displayID: UInt32?) {
-        if actions.contains(.showCard) || actions.isEmpty { cards.show(item, displayID: displayID) }
+    func perform(_ actions: Set<AfterCaptureAction>, on item: CaptureItem, displayID: UInt32?, flight: CaptureFlight? = nil) {
+        if actions.contains(.showCard) || actions.isEmpty { cards.show(item, displayID: displayID, flight: flight) } else { flight?.dissolve() }
         if actions.contains(.annotate), item.isPicture { openEditor(item) }
         Task {
             do {

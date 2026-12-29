@@ -179,6 +179,18 @@ final class DemoRunner {
             try await shoot("overlay-record", [backdrop] + app.overlay.panels + panels())
             app.overlay.cancel()
         }
+        if wants("flight") {
+            let rect = CGRect(x: 380, y: 420, width: 760, height: 480), picture = try await SyntheticDesktop().window(9002).image
+            // Slow enough to photograph; a picture takes about half a second.
+            CaptureFlight.pace = 12
+            let flight = CaptureFlight(picture, from: rect, fromOverlay: true), item = await app.library.add(picture, scale: 2, app: "Charts")
+            app.cards.show(item, displayID: screen.displayID, flight: flight)
+            for index in 1...9 { try await shoot("flight-\(index)", [backdrop] + panels()) }
+            await pause(4)
+            CaptureFlight.pace = 1
+            app.cards.closeAll()
+            await pause(0.4)
+        }
         if wants("cards") { try await cards(screen) }
         if wants("recording") { try await recording(screen, frames[1]) }
         if wants("countdown") {

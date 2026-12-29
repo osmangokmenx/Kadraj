@@ -4,6 +4,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com) and versions f
 
 ## [Unreleased]
 
+### Changed
+
+- A capture now locks its corners, flies into the corner of the screen and becomes the card
+- New surfaces, one signature colour, springy buttons and sliding selections everywhere
+- The editor shows nine tool buttons instead of fifteen; related tools share one, and every letter key still works
+- Colours open from one button, with your own colours and the system picker
+- The introduction shows a live capture instead of a list
+- New look for Settings, shortcuts and About
+- Own short sounds for a capture, a finished action and the end of a recording
+
 ## [1.0.0] - 2026-12-28
 
 First version.
