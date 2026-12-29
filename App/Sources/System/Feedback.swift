@@ -8,7 +8,7 @@ enum Feedback {
     /// are made for Kadraj by scripts/make-sounds.py.
     enum Sound: String, CaseIterable { case capture = "Capture", done = "Done", stop = "Stop" }
     private static var loaded: [Sound: NSSound] = [:]
-    private static let shutter = URL(fileURLWithPath: "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Screen Capture.aif")
+    private static let shutter = URL(fileURLWithPath: "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Screen Capture.aif") // technical
 
     static func load(_ sound: Sound) -> NSSound? {
         if sound == .capture, let shutter = NSSound(contentsOf: shutter, byReference: false) { return shutter }
