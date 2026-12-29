@@ -25,7 +25,10 @@ trap 'rm -rf "$STAGE"' EXIT
 ditto "$APP" "$STAGE/Kadraj.app"
 ln -s /Applications "$STAGE/Applications"
 rm -f "$DMG"
-hdiutil create -quiet -volname "Kadraj $VERSION" -srcfolder "$STAGE" -format ULFO -fs APFS "$DMG"
+# The look of the window. It finds its background, App/Resources/InstallerBackground.jpg, through the name of the volume, so
+# that name has to stay the same.
+cp Config/DiskImage.DS_Store "$STAGE/.DS_Store"
+hdiutil create -quiet -volname Kadraj -srcfolder "$STAGE" -format ULFO -fs APFS "$DMG"
 if [[ -n "${SIGN_IDENTITY:-}" ]]; then codesign "$TIMESTAMP" --sign "$SIGN_IDENTITY" "$DMG"; fi
 if [[ -n "${NOTARY_PROFILE:-}" ]]; then
   xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait
