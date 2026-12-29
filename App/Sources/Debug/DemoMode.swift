@@ -77,7 +77,9 @@ final class DemoRunner {
     private func shoot(_ name: String, _ windows: [NSWindow?], area: CGRect? = nil) async throws {
         await pause(0.35)
         let content = try await SCShareableContent.currentProcess, ids = Set(windows.compactMap { $0?.captureID })
-        guard let screen = NSScreen.screens.first, let display = content.displays.first(where: { $0.displayID == screen.displayID }) else { return }
+        // Windows open on the display somebody is using, which need not be the first one.
+        let home = area.flatMap { area in NSScreen.screens.first { $0.frame.contains(area.center) } } ?? NSScreen.screens.first
+        guard let screen = home, let display = content.displays.first(where: { $0.displayID == screen.displayID }) else { return }
         let filter = SCContentFilter(display: display, including: content.windows.filter { ids.contains($0.windowID) }), configuration = SCStreamConfiguration()
         let rect = area.map { DisplayLayout.current.local($0.intersection(screen.frame), in: DisplayInfo(id: screen.displayID, frame: screen.frame, scale: screen.backingScaleFactor)) } ?? CGRect(origin: .zero, size: screen.frame.size)
         configuration.sourceRect = rect
@@ -220,6 +222,11 @@ final class DemoRunner {
         if wants("history") {
             app.windows.showHistory()
             await pause(1)
+            // It opens where the pointer is, the invented desktop is on the first display.
+            if let panel = app.windows.historyPanel, let from = panel.screen, from != screen {
+                panel.setFrame(CGRect(x: screen.visibleFrame.midX - panel.frame.width / 2, y: screen.visibleFrame.minY + panel.frame.minY - from.visibleFrame.minY, width: panel.frame.width, height: panel.frame.height), display: true)
+                await pause()
+            }
             try await shoot("history", [backdrop] + panels())
             app.windows.historyPanel?.close()
             await pause(0.4)
