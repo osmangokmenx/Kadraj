@@ -16,6 +16,11 @@ if [[ "$CONFIGURATION" == Release ]] && ! grep -qE '^APP_REPOSITORY_URL = *[^ ]'
   if [[ -n "$REPOSITORY" ]]; then SETTINGS+=("APP_REPOSITORY_URL=https://github.com/$REPOSITORY"); fi
 fi
 if [[ -n "${BUILD_NUMBER:-}" ]]; then SETTINGS+=("CURRENT_PROJECT_VERSION=$BUILD_NUMBER"); fi
+# A Release runs on Apple silicon and Intel. Some versions of Xcode build only for the Mac at hand unless told otherwise.
+if [[ "$CONFIGURATION" == Release ]]; then
+  DESTINATION='generic/platform=macOS'
+  SETTINGS+=("ARCHS=arm64 x86_64" "ONLY_ACTIVE_ARCH=NO")
+fi
 xcode -configuration "$CONFIGURATION" -quiet ${SETTINGS[@]+"${SETTINGS[@]}"} build
 mkdir -p build
 rm -rf "build/Kadraj.app"

@@ -5,9 +5,10 @@ ROOT="$(pwd -P)"
 # A stale SDKROOT in the shell makes the compiler look for the wrong SDK.
 unset SDKROOT
 DERIVED="$ROOT/build/DerivedData"
+DESTINATION='platform=macOS'
 
 xcode() {
-  xcodebuild -project Kadraj.xcodeproj -scheme Kadraj -destination 'platform=macOS' -derivedDataPath "$DERIVED" "$@"
+  xcodebuild -project Kadraj.xcodeproj -scheme Kadraj -destination "$DESTINATION" -derivedDataPath "$DERIVED" "$@"
 }
 
 need() {

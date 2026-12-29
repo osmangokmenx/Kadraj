@@ -11,6 +11,7 @@ if [[ -n "${NOTARY_PROFILE:-}" && -z "${SIGN_IDENTITY:-}" ]]; then
 fi
 scripts/build.sh Release
 APP="build/Kadraj.app"
+lipo "$APP/Contents/MacOS/Kadraj" -verify_arch arm64 x86_64 || { echo "The app is not built for both Apple silicon and Intel." >&2; exit 1; }
 if [[ -n "${SIGN_IDENTITY:-}" ]]; then
   # Only Apple's own certificates need a timestamp.
   TIMESTAMP=--timestamp=none
