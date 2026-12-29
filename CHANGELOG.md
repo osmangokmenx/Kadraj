@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com) and versions f
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-29
+
 ### Changed
 
 - A capture now locks its corners, flies into the corner of the screen and becomes the card
