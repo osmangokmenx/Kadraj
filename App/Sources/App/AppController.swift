@@ -45,6 +45,14 @@ final class AppController {
         overlay.onMeasure = { [unowned self] in measure.begin() }
         overlay.onRecordLayout = { [unowned self] rect, display in recorder.layoutSetup(rect, display) }
         pins.onEdit = { [unowned self] in openEditor($0) }
+        pins.onSave = { [unowned self] item in
+            Task {
+                do {
+                    let url = try await library.save(item)
+                    Feedback.show(String(localized: "Saved to \(url.deletingLastPathComponent().lastPathComponent)"))
+                } catch { Feedback.showError(error) }
+            }
+        }
         pins.onCopy = { [unowned self] item in
             Task {
                 do {

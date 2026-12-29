@@ -151,6 +151,16 @@
         }
       }
     },
+    "%lld captures" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld çekim"
+          }
+        }
+      }
+    },
     "%lld days" : {
       "localizations" : {
         "en" : {
@@ -5095,6 +5105,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kart göster"
+          }
+        }
+      }
+    },
+    "Show all cards" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm kartları göster"
           }
         }
       }

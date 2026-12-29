@@ -12,7 +12,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com) and versions f
 - Colours open from one button, with your own colours and the system picker
 - The introduction shows a live capture instead of a list
 - New look for Settings, shortcuts and About
-- Own short sounds for a capture, a finished action and the end of a recording
+- Captures sound like the Mac's own screenshot; short sounds for a finished action and the end of a recording
+- Several cards gather on a small pile after five seconds; a click spreads them out again
+- Pinned pictures show buttons for unpinning, editing, copying and more under the pointer
 
 ## [1.0.0] - 2026-12-28
 

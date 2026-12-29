@@ -41,6 +41,8 @@ struct CardView: View {
             // Light outside, dark inside: visible on any desktop and any picture.
             .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.6), .white.opacity(0.22)], startPoint: .top, endPoint: .bottom)).allowsHitTesting(false))
             .overlay(shape.strokeBorder(Color.accent, lineWidth: 2.5).opacity(card.isFocused ? 1 : 0).allowsHitTesting(false))
+            .scaleEffect(card.isPiled ? PileView.size.width / width : 1, anchor: stack.anchor)
+            .animation(DS.Motion.reduced ? nil : .spring(response: 0.36, dampingFraction: 0.86), value: card.isPiled)
             .environment(\.colorScheme, .dark)
             .animation(DS.Motion.slide, value: showsActions)
             .animation(DS.Motion.spring, value: card.finished)
@@ -165,21 +167,24 @@ struct CardView: View {
 /// Light buttons on a darkened picture.
 struct CardButtonStyle: ButtonStyle {
     let isRound: Bool
+    /// For pictures that are not darkened: stands out on white and on black.
+    var isDark = false
 
-    func makeBody(configuration: Configuration) -> some View { Plate(configuration: configuration, isRound: isRound) }
+    func makeBody(configuration: Configuration) -> some View { Plate(configuration: configuration, isRound: isRound, isDark: isDark) }
 
     private struct Plate: View {
         let configuration: Configuration
         let isRound: Bool
+        let isDark: Bool
         @State private var hovering = false
 
         var body: some View {
             configuration.label
                 .font(.system(size: isRound ? 12 : 14, weight: .semibold)).lineLimit(1).fixedSize()
-                .foregroundStyle(Color.black.opacity(0.85))
+                .foregroundStyle(isDark ? Color.white : Color.black.opacity(0.85))
                 .padding(.horizontal, isRound ? 0 : 14)
                 .frame(minWidth: isRound ? 27 : 84, minHeight: isRound ? 27 : 33)
-                .background(Capsule().fill(.white.opacity(configuration.isPressed ? 0.75 : hovering ? 1 : 0.85)).shadow(color: .black.opacity(0.22), radius: 4, y: 1))
+                .background(Capsule().fill((isDark ? Color(white: hovering ? 0.28 : 0.12) : .white).opacity(configuration.isPressed ? 0.75 : hovering ? 1 : 0.85)).stroke(.white.opacity(isDark ? 0.4 : 0)).shadow(color: .black.opacity(0.22), radius: 4, y: 1))
                 .scaleEffect(hovering && !configuration.isPressed && !DS.Motion.reduced ? 1.04 : 1)
                 .animation(DS.Motion.press, value: hovering)
                 .pressed(configuration.isPressed, scale: 0.9)

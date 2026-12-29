@@ -1,5 +1,6 @@
 import AppKit
 import KadrajCore
+import SwiftUI
 
 /// Pictures that stay on top of everything.
 final class PinBoard {
@@ -8,6 +9,7 @@ final class PinBoard {
     /// Opens a picture in the editor.
     var onEdit: (CaptureItem) -> Void = { _ in }
     var onCopy: (CaptureItem) -> Void = { _ in }
+    var onSave: (CaptureItem) -> Void = { _ in }
     var isEmpty: Bool { pins.isEmpty }
     var hasLocked: Bool { pins.contains(where: \.isLocked) }
 
@@ -73,6 +75,12 @@ final class PinPanel: FloatingPanel {
         view.setAccessibilityLabel(String(localized: "Pinned picture \(item.name)"))
         contentView = view
         view.menu = makeMenu()
+        view.addControls([
+            (.topLeft, PinButton(title: String(localized: "Unpin"), symbol: "pin.slash.fill") { [weak self] in self?.unpin() }),
+            (.topRight, PinButton(title: String(localized: "More"), symbol: "ellipsis") { [weak view] in view?.showMenu() }),
+            (.bottomLeft, PinButton(title: String(localized: "Edit"), symbol: "pencil") { [weak self] in self?.edit() }),
+            (.bottomRight, PinButton(title: String(localized: "Copy"), symbol: "doc.on.doc.fill") { [weak self] in self?.copyPicture() })
+        ])
     }
 
     private func makeMenu() -> NSMenu {
@@ -84,6 +92,7 @@ final class PinPanel: FloatingPanel {
         }
         add(String(localized: "Edit"), #selector(edit), key: "e")
         add(String(localized: "Copy"), #selector(copyPicture), key: "c", modifiers: .command)
+        add(String(localized: "Save"), #selector(savePicture), key: "s", modifiers: .command)
         menu.addItem(.separator())
         add(String(localized: "Actual Size"), #selector(actualSize), key: "0", modifiers: .command)
         let opacity = NSMenu()
@@ -104,6 +113,7 @@ final class PinPanel: FloatingPanel {
         board.remove(self)
     }
     @objc private func copyPicture() { board.onCopy(item) }
+    @objc private func savePicture() { board.onSave(item) }
     @objc private func actualSize() { resize(to: naturalSize) }
     @objc private func setOpacity(_ sender: NSMenuItem) { alphaValue = CGFloat(sender.tag) / 100 }
     @objc private func unpin() { board.remove(self) }
@@ -115,6 +125,7 @@ final class PinPanel: FloatingPanel {
     func setLocked(_ locked: Bool) {
         isLocked = locked
         ignoresMouseEvents = locked
+        if locked { (contentView as? PinView)?.showsControls = false }
     }
 
     private func resize(to size: CGSize) {
@@ -158,9 +169,68 @@ final class PinPanel: FloatingPanel {
     override func performKeyEquivalent(with event: NSEvent) -> Bool { contentView?.menu?.performKeyEquivalent(with: event) ?? false }
 }
 
-private final class PinView: NSView {
+/// The round button of a card in dark, because the picture below it stays as it is.
+struct PinButton: View {
+    static let side: CGFloat = 35
+    let title: String
+    let symbol: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { Image(systemName: symbol) }
+            .buttonStyle(CardButtonStyle(isRound: true, isDark: true)).help(title).accessibilityLabel(title)
+            .frame(width: Self.side, height: Self.side)
+    }
+}
+
+final class PinView: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var acceptsFirstResponder: Bool { true }
+    private var controls: [(corner: ScreenCorner, host: NSView)] = []
+
+    /// The buttons come with the pointer and leave the picture alone otherwise.
+    var showsControls = false {
+        didSet {
+            guard showsControls != oldValue else { return }
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = DS.Motion.duration(DS.Motion.quick)
+                controls.forEach { $0.host.animator().alphaValue = showsControls ? 1 : 0 }
+            }
+        }
+    }
+
+    /// Each button has its own small view, so the picture between them can still be dragged.
+    func addControls(_ buttons: [(ScreenCorner, PinButton)]) {
+        for (corner, button) in buttons {
+            let host = PanelHostingView(rootView: AnyView(button))
+            host.alphaValue = 0
+            addSubview(host)
+            controls.append((corner, host))
+        }
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.activeAlways, .mouseEnteredAndExited, .inVisibleRect], owner: self))
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        // A small pin has room for the most important one only, a tiny one keeps its menu.
+        let side = PinButton.side, isSmall = bounds.width < side * 2 + 12 || bounds.height < side * 2 + 12, isTiny = min(bounds.width, bounds.height) < side
+        let inset: CGFloat = isSmall ? 0 : min(6, (min(bounds.width, bounds.height) - side * 2) / 3)
+        for (corner, host) in controls {
+            let isLeft = corner == .topLeft || corner == .bottomLeft, isTop = corner == .topLeft || corner == .topRight
+            host.frame = CGRect(x: isLeft ? inset : bounds.width - side - inset, y: isTop ? bounds.height - side - inset : inset, width: side, height: side)
+            host.isHidden = isTiny || isSmall && corner != .topLeft
+        }
+    }
+
+    override func mouseEntered(with event: NSEvent) { showsControls = true }
+    override func mouseExited(with event: NSEvent) { showsControls = false }
+
+    func showMenu() {
+        guard let menu, let host = controls.first(where: { $0.corner == .topRight })?.host else { return }
+        menu.popUp(positioning: nil, at: CGPoint(x: host.frame.minX, y: host.frame.minY), in: self)
+    }
+
     override func mouseDown(with event: NSEvent) {
         window?.makeKey()
         super.mouseDown(with: event)

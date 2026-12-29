@@ -58,6 +58,47 @@ final class FlowTests: XCTestCase {
         await TestApp.wait(until: { self.app.cards.cards.isEmpty })
     }
 
+    func testCardsGatherOnAPileAndSpread() async throws {
+        app.cards.pileDelay = 0.4
+        defer { app.cards.pileDelay = 5 }
+        let first = try await addCard()
+        try await Task.sleep(for: .seconds(0.8))
+        XCTAssertTrue(app.cards.piles.isEmpty, "one card stays as it is")
+        let second = try await addCard()
+        second.isHovering = true
+        try await Task.sleep(for: .seconds(0.8))
+        XCTAssertTrue(app.cards.piles.isEmpty, "never under the pointer")
+        second.isHovering = false
+        await TestApp.wait(until: { !self.app.cards.piles.isEmpty })
+        XCTAssertTrue(first.isPiled && second.isPiled)
+        XCTAssertTrue(try XCTUnwrap(first.panel).ignoresMouseEvents, "invisible cards never catch a click")
+        app.cards.pileDelay = 5
+        app.cards.spread(first.displayID)
+        XCTAssertTrue(app.cards.piles.isEmpty)
+        XCTAssertFalse(first.isPiled || second.isPiled)
+        XCTAssertFalse(try XCTUnwrap(first.panel).ignoresMouseEvents)
+        XCTAssertEqual(app.cards.cards.count, 2)
+    }
+
+    func testCaptureSoundsLikeTheMac() throws {
+        XCTAssertGreaterThan(try XCTUnwrap(Feedback.load(.capture)).duration, 0.3)
+    }
+
+    func testPinShowsItsButtonsUnderThePointer() async throws {
+        let item = await app.library.add(try await SyntheticDesktop().window(9002).image, scale: 2)
+        let pin = app.pins.add(try await item.image(), item: item), view = try XCTUnwrap(pin.contentView as? PinView)
+        view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(view.subviews.filter { !$0.isHidden }.count, 4)
+        view.showsControls = true
+        pin.setLocked(true)
+        XCTAssertFalse(view.showsControls, "a click-through pin has no buttons")
+        pin.setLocked(false)
+        pin.setFrame(CGRect(x: 100, y: 100, width: 60, height: 47), display: true)
+        view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(view.subviews.filter { !$0.isHidden }.count, 1, "a small pin keeps the one that removes it")
+        app.pins.removeAll()
+    }
+
     func testPinLocksAndCloses() async throws {
         let item = await app.library.add(try await SyntheticDesktop().window(9002).image, scale: 2)
         let pin = app.pins.add(try await item.image(), item: item)

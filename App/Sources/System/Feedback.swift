@@ -4,13 +4,20 @@ import SwiftUI
 
 /// Short sounds and messages.
 enum Feedback {
-    /// Made for Kadraj by scripts/make-sounds.py.
+    /// A capture sounds like the Mac's own screenshot, played from where macOS keeps it. The others, and the stand-in for it,
+    /// are made for Kadraj by scripts/make-sounds.py.
     enum Sound: String, CaseIterable { case capture = "Capture", done = "Done", stop = "Stop" }
     private static var loaded: [Sound: NSSound] = [:]
+    private static let shutter = URL(fileURLWithPath: "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Screen Capture.aif")
+
+    static func load(_ sound: Sound) -> NSSound? {
+        if sound == .capture, let shutter = NSSound(contentsOf: shutter, byReference: false) { return shutter }
+        return Bundle.main.url(forResource: sound.rawValue, withExtension: "wav").flatMap { NSSound(contentsOf: $0, byReference: false) }
+    }
 
     static func play(_ sound: Sound) {
         guard AppController.shared.settings.value.general.playSounds else { return }
-        guard let player = loaded[sound] ?? Bundle.main.url(forResource: sound.rawValue, withExtension: "wav").flatMap({ NSSound(contentsOf: $0, byReference: false) }) else { return }
+        guard let player = loaded[sound] ?? load(sound) else { return }
         loaded[sound] = player
         // Quick captures cut the sound of the one before.
         if player.isPlaying { player.stop() }

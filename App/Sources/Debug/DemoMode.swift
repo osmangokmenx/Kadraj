@@ -57,6 +57,9 @@ final class DemoRunner {
         window.contentView?.wantsLayer = true
         window.contentView?.layer?.contents = try SyntheticDesktop.desktop(screen.frame.size, scale: screen.backingScaleFactor)
         window.isReleasedWhenClosed = false
+        // Behind everything else, so somebody can go on working meanwhile. Captures of single windows do not mind.
+        window.level = NSWindow.Level(Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+        window.ignoresMouseEvents = true
         window.orderFrontRegardless()
         backdrop = window
         try await fillHistory()
@@ -280,6 +283,13 @@ final class DemoRunner {
         try await shoot("cards", [backdrop] + panels())
         app.cards.cards.first?.confirmsDelete = true
         try await shoot("cards-delete", [backdrop] + panels(), area: CGRect(x: 0, y: 0, width: 420, height: 520))
+        app.cards.cards.first?.confirmsDelete = false
+        app.cards.cards.first?.isHovering = false
+        NSApp.windows.compactMap { $0.contentView as? PinView }.forEach { $0.showsControls = true }
+        app.cards.show(await app.library.add(try await desktop.window(9002).image, scale: 2, app: "Charts"), displayID: screen.displayID)
+        app.cards.pileDelay = 0.3
+        await pause(1.6)
+        try await shoot("cards-pile", [backdrop] + panels())
         app.cards.closeAll()
         app.pins.removeAll()
         await pause(0.4)
