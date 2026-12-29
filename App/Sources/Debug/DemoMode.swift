@@ -216,13 +216,19 @@ final class DemoRunner {
                 app.windows.showSettings(tab)
                 await pause(0.4)
                 try await shootWindow("settings-\(tab.rawValue)", nil)
-                if tab == .recording, let content = NSApp.windows.last(where: { $0.isVisible && $0.styleMask.contains(.titled) })?.contentView {
-                    func scrolls(_ view: NSView) -> [NSScrollView] { (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap(scrolls) }
-                    if let form = scrolls(content).max(by: { $0.frame.width < $1.frame.width }), let page = form.documentView {
-                        page.scroll(CGPoint(x: 0, y: page.isFlipped ? page.bounds.height : 0))
-                        await pause(0.4)
-                        try await shootWindow("settings-recording-end", nil)
-                    }
+                guard let content = NSApp.windows.last(where: { $0.isVisible && $0.styleMask.contains(.titled) })?.contentView else { continue }
+                func scrolls(_ view: NSView) -> [NSScrollView] { (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap(scrolls) }
+                guard let form = scrolls(content).max(by: { $0.frame.width < $1.frame.width }), let page = form.documentView, page.frame.height > form.contentSize.height + 1 else { continue }
+                let clip = form.contentView, top = clip.bounds.origin.y
+                // A little way down, where rows pass the title, and at the end.
+                clip.scroll(to: CGPoint(x: 0, y: top + (page.isFlipped ? 70 : -70)))
+                form.reflectScrolledClipView(clip)
+                await pause(0.4)
+                try await shootWindow("settings-\(tab.rawValue)-scrolled", nil)
+                if tab == .recording {
+                    page.scroll(CGPoint(x: 0, y: page.isFlipped ? page.bounds.height : 0))
+                    await pause(0.4)
+                    try await shootWindow("settings-recording-end", nil)
                 }
             }
             closeOrdinary()

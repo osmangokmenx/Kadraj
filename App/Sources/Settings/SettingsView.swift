@@ -40,6 +40,7 @@ struct SettingsView: View {
     let app: AppController
     @Bindable var store: SettingsStore
     @Bindable var route: SettingsRoute
+    @State private var isScrolled = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -52,26 +53,35 @@ struct SettingsView: View {
             // Fixed, so the longest Turkish label always fits.
             .frame(width: 210)
             Divider().ignoresSafeArea()
-            Group {
-                switch route.tab {
-                case .general: GeneralSettingsView(app: app, store: store)
-                case .capture: CaptureSettingsView(store: store)
-                case .afterCapture: AfterCaptureSettingsView(store: store)
-                case .recording: RecordingSettingsView(app: app, store: store)
-                case .shortcuts: ShortcutSettingsView(app: app, store: store)
-                case .text: TextSettingsView(store: store)
-                case .history: HistorySettingsView(app: app, store: store)
-                case .permissions: PermissionSettingsView(permissions: app.permissions)
-                case .about: AboutView(app: app, store: store)
+            // The title has its own place above the page, so rows never scroll through it.
+            VStack(spacing: 0) {
+                if route.tab != .about {
+                    Text(route.tab.title).font(.system(size: 20, weight: .semibold)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 28).padding(.bottom, DS.Space.s)
+                    Divider().opacity(isScrolled ? 1 : 0)
                 }
-            }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if route.tab != .about { Text(route.tab.title).font(.system(size: 20, weight: .semibold)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 28).padding(.bottom, DS.Space.xs) }
+                page
+                    .formStyle(.grouped)
+                    .scrollContentBackground(.hidden)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 4 } action: { isScrolled = $1 }
+                    .clipped()
             }
             .withoutTopScrollEffect()
+            .onChange(of: route.tab) { isScrolled = false }
+        }
+    }
+
+    @ViewBuilder private var page: some View {
+        switch route.tab {
+        case .general: GeneralSettingsView(app: app, store: store)
+        case .capture: CaptureSettingsView(store: store)
+        case .afterCapture: AfterCaptureSettingsView(store: store)
+        case .recording: RecordingSettingsView(app: app, store: store)
+        case .shortcuts: ShortcutSettingsView(app: app, store: store)
+        case .text: TextSettingsView(store: store)
+        case .history: HistorySettingsView(app: app, store: store)
+        case .permissions: PermissionSettingsView(permissions: app.permissions)
+        case .about: AboutView(app: app, store: store)
         }
     }
 }

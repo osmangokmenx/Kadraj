@@ -40,6 +40,21 @@ final class WindowTests: XCTestCase {
         XCTAssertTrue(blocked.isEmpty, "blocked: \(blocked.mapValues { "\($0.first ?? 0)…\($0.last ?? 0) (\($0.count))" })", file: file, line: line)
     }
 
+    /// Rows once scrolled through the title of the page. The part that scrolls has to begin below it.
+    func testSettingsScrollBelowTheTitle() async throws {
+        for tab in SettingsTab.allCases where tab != .about {
+            app.windows.showSettings(tab)
+            try await Task.sleep(for: .milliseconds(200))
+            let window = try XCTUnwrap(NSApp.windows.first { $0.isVisible && $0.windowController == nil && $0.styleMask.contains(.titled) && $0.contentView.map { !Self.scrolls($0).isEmpty } == true })
+            let content = try XCTUnwrap(window.contentView), page = try XCTUnwrap(Self.scrolls(content).max { $0.frame.width < $1.frame.width })
+            let frame = page.convert(page.bounds, to: nil), titleBar = content.frame.height - window.contentLayoutRect.height
+            XCTAssertLessThanOrEqual(frame.maxY, content.frame.height - titleBar - 24, "\(tab)")
+        }
+        NSApp.windows.filter { $0.isVisible && $0.styleMask.contains(.titled) }.forEach { $0.close() }
+    }
+
+    static func scrolls(_ view: NSView) -> [NSScrollView] { (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap(scrolls) }
+
     func testImageEditorBarReceivesClicks() async throws {
         let (window, model) = try await editorWindow()
         defer { window.close() }
