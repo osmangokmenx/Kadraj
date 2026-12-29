@@ -46,7 +46,7 @@ struct CardView: View {
         ZStack {
             Color(white: 0.14)
             if let thumbnail = item.thumbnail {
-                Image(decorative: thumbnail.cgImage, scale: 1).resizable().interpolation(.high).aspectRatio(contentMode: .fill)
+                Image(decorative: thumbnail.cgImage, scale: 1).resizable().interpolation(.high).scaledToFill()
                     .frame(width: width, height: height, alignment: item.kind == .scrolling ? .top : .center)
                     .blur(radius: showsActions ? 18 : 0, opaque: true)
             } else {

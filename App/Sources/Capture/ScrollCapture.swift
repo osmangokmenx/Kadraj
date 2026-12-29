@@ -250,7 +250,7 @@ struct ScrollCapturePanel: View {
             ZStack {
                 RoundedRectangle(cornerRadius: DS.Radius.control, style: .continuous).fill(Color.primary.opacity(0.06))
                 if let preview = model.preview {
-                    Image(decorative: preview.cgImage, scale: 1).resizable().aspectRatio(contentMode: .fit)
+                    Image(decorative: preview.cgImage, scale: 1).resizable().scaledToFit()
                         .clipShape(RoundedRectangle(cornerRadius: 4)).padding(DS.Space.s)
                 } else {
                     Image(systemName: "arrow.up.and.down.text.horizontal").font(.system(size: 28, weight: .light)).foregroundStyle(.secondary)

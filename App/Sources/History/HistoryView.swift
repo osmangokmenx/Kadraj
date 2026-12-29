@@ -361,7 +361,7 @@ struct HistoryCell: View {
             ZStack {
                 Color.primary.opacity(0.08)
                 if let thumbnail {
-                    Image(decorative: thumbnail, scale: 2).resizable().interpolation(.high).aspectRatio(contentMode: .fill)
+                    Image(decorative: thumbnail, scale: 2).resizable().interpolation(.high).scaledToFill()
                         .frame(width: width, height: Self.height, alignment: entry.kind == .scrolling ? .top : .center)
                 }
             }
